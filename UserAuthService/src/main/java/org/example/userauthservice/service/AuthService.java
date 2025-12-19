@@ -1,9 +1,13 @@
 package org.example.userauthservice.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtParser;
 import io.jsonwebtoken.Jwts;
 import org.antlr.v4.runtime.misc.Pair;
+import org.example.userauthservice.client.KafkaProducerClient;
+import org.example.userauthservice.dto.EmailDTO;
 import org.example.userauthservice.exception.InvalidSessionException;
 import org.example.userauthservice.exception.UserAlreadyExistsException;
 import org.example.userauthservice.exception.UserNotExistsException;
@@ -36,6 +40,12 @@ public class AuthService implements IAuthService {
     @Autowired
     private SessionRepository sessionRepository;
 
+    @Autowired
+    private KafkaProducerClient kafkaProducerClient;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
     @Override
     public User signup(String name, String email, String password, String phoneNumber) throws UserAlreadyExistsException {
 
@@ -50,7 +60,24 @@ public class AuthService implements IAuthService {
         user.setPassword(bCryptPasswordEncoder.encode(password));
         user.setPhoneNumber(phoneNumber);
 
-        return userRepository.save(user);
+        user = userRepository.save(user);
+
+        try{
+            EmailDTO emailDTO = new EmailDTO();
+            emailDTO.setTo(email);
+            emailDTO.setSubject("User Registration");
+            emailDTO.setBody("This is a user registration");
+            emailDTO.setFrom("admin@example.com");
+
+            String message = objectMapper.writeValueAsString(emailDTO);
+
+            kafkaProducerClient.sendMessage("signup",message);
+        }
+        catch (JsonProcessingException e) {
+            throw new RuntimeException(e);
+        }
+
+        return user;
 
     }
 
@@ -83,6 +110,21 @@ public class AuthService implements IAuthService {
         session.setUser(user);
         session.setStatus(Status.ACTIVE);
         sessionRepository.save(session);
+
+        try{
+            EmailDTO emailDTO = new EmailDTO();
+            emailDTO.setTo(email);
+            emailDTO.setSubject("User Login");
+            emailDTO.setBody("New Login Detected");
+            emailDTO.setFrom("admin@example.com");
+
+            String message = objectMapper.writeValueAsString(emailDTO);
+
+            kafkaProducerClient.sendMessage("login",message);
+        }
+        catch (JsonProcessingException e) {
+            throw new RuntimeException(e);
+        }
 
         return new Pair<>(user,token);
     }
