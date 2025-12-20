@@ -1,6 +1,9 @@
 package org.example.emailservice.utility;
 
 
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
 import javax.mail.Message;
 import javax.mail.Session;
 import javax.mail.Transport;
@@ -8,9 +11,13 @@ import javax.mail.internet.InternetAddress;
 import javax.mail.internet.MimeMessage;
 import java.util.Date;
 
+@Component
 public class EmailUtil {
 
-    public static void sendEmail(Session session, String toEmail, String subject, String body) {
+    @Value("${mail.from.email}")
+    private String fromEmail;
+
+    public void sendEmail(Session session, String toEmail, String subject, String body) {
 
         try {
             MimeMessage msg = new MimeMessage(session);
@@ -19,9 +26,9 @@ public class EmailUtil {
             msg.addHeader("format", "flowed");
             msg.addHeader("Content-Transfer-Encoding", "8bit");
 
-            msg.setFrom(new InternetAddress("arunkumar@gmail.com", "NoReply-JD"));
+            msg.setFrom(new InternetAddress(fromEmail, "NoReply-JD"));
 
-            msg.setReplyTo(InternetAddress.parse("arunkumar@gmail.com", false));
+            msg.setReplyTo(InternetAddress.parse(fromEmail, false));
 
             msg.setSubject(subject, "UTF-8");
 
@@ -31,11 +38,7 @@ public class EmailUtil {
 
             msg.setRecipients(Message.RecipientType.TO, InternetAddress.parse(toEmail, false));
 
-            System.out.println("Message is ready");
-
             Transport.send(msg);
-
-            System.out.println("Email Sent Successfully!!");
 
         } catch (Exception e) {
             e.printStackTrace();
